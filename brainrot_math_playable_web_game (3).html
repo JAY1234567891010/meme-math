@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Brainrot Math - Playable Multiplication Game</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="description" content="Play Brainrot Math online! Multiplication questions, memes, combos, rare 67, and more. Test your brain while having fun!">
+<meta name="keywords" content="brainrot, math game, multiplication, online game, memes, combos, high score">
+<meta name="robots" content="index, follow">
+<style>
+body { margin:0; font-family:Arial,Helvetica,sans-serif; background:#0f0f0f; color:#fff; display:flex; align-items:center; justify-content:center; height:100vh; overflow:hidden; position:relative; }
+#game { width:360px; max-width:95vw; text-align:center; position:relative; }
+#meme { position:absolute; top:20%; left:50%; transform:translate(-50%, -20%); pointer-events:none; opacity:0; z-index:5; text-shadow:0 0 12px rgba(0,0,0,0.8); }
+@keyframes memeFlash { 0% { opacity:0; transform:translate(-50%,-20%) scale(0.6);} 20% {opacity:1;} 100% {opacity:0; transform:translate(-50%,-20%) scale(1.4);} }
+@keyframes sideMove { 0% { left:0%; } 50% { left:80%; } 100% { left:0%; } }
+@keyframes rainbow {0%{color:red;}20%{color:orange;}40%{color:yellow;}60%{color:lime;}80%{color:cyan;}100%{color:magenta;}}
+@keyframes distort {0%{transform:scale(1) skew(0deg);}50%{transform:scale(1.2) skew(10deg);}100%{transform:scale(1) skew(0deg);}}
+#question{font-size:28px;margin-bottom:16px;}
+#colors{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;}
+.color-btn{height:80px;border-radius:12px;border:none;font-size:18px;font-weight:bold;cursor:pointer;color:#000;}
+#score{margin-top:16px;font-size:18px;}
+#controls{margin-top:12px;}
+#controls button{margin:4px;padding:6px 10px;border-radius:6px;border:none;cursor:pointer;}
+#overlay{position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,0.8); z-index:10; text-align:center;}
+#overlay h1{font-size:32px;margin-bottom:12px;}
+#overlay button{padding:12px 20px;font-size:18px;border-radius:8px;border:none;cursor:pointer;}
+.shake{animation:shake 0.2s infinite;}
+@keyframes shake{0%{transform:translate(0,0);}25%{transform:translate(4px,-4px);}50%{transform:translate(-4px,4px);}75%{transform:translate(4px,4px);}100%{transform:translate(0,0);}}
+.rainbow{animation:rainbow 0.6s linear infinite;}
+.distort{animation:distort 0.4s ease-in-out infinite;}
+</style>
+</head>
+<body>
+<div id="game">
+  <div id="meme"></div>
+  <div id="question">Select Mode</div>
+  <div id="colors"></div>
+  <div id="score">Score: 0</div>
+  <div id="controls">
+    <button onclick="toggleFullscreen()">Fullscreen Seizure Mode</button>
+  </div>
+</div>
+<div id="overlay">
+  <div>
+    <h1 id="overlayText">Brainrot Math</h1>
+    <button onclick="startGame('classic')">Classic</button>
+    <button onclick="startGame('chaos')">Chaos</button>
+    <button onclick="startGame('zen')">Zen</button>
+    <button onclick="startGame('bossrush')">Boss Rush</button>
+    <button onclick="startGame('hardcore')">Endless Hardcore</button>
+    <button onclick="startGame('67mode')">67 Mode</button>
+  </div>
+</div>
+<script>
+const questionEl=document.getElementById('question');
+const colorsEl=document.getElementById('colors');
+const scoreEl=document.getElementById('score');
+const overlay=document.getElementById('overlay');
+const overlayText=document.getElementById('overlayText');
+const memeEl=document.getElementById('meme');
+
+const memes=[
+  {emoji:'💀', text:'BRUH', sound:'https://www.myinstants.com/media/sounds/bruh.mp3'},
+  {emoji:'🔥', text:'SHEESH', sound:'https://www.myinstants.com/media/sounds/sheesh.mp3'},
+  {emoji:'😱', text:'WOW', sound:'https://www.myinstants.com/media/sounds/wow.mp3'},
+  {emoji:'🤯', text:'BRAINROT', sound:'https://www.myinstants.com/media/sounds/vine-boom.mp3'},
+  {emoji:'🗿', text:'MOAI', sound:'https://www.myinstants.com/media/sounds/vine-boom.mp3'},
+  {emoji:'👀', text:'SUS', sound:'https://www.myinstants.com/media/sounds/bruh.mp3'},
+  {emoji:'😂', text:'LMAO', sound:'https://www.myinstants.com/media/sounds/wow.mp3'}
+];
+const palette=['red','cyan','yellow','lime','magenta','orange'];
+
+let score=0, streak=0, correctAnswer=0;
+let highScore=Number(localStorage.getItem('highScore')||0);
+let currentMode='classic';
+const audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+
+function playSound(url){ new Audio(url).play(); }
+function playClick(){ const o=audioCtx.createOscillator(); const g=audioCtx.createGain(); o.type='square'; o.frequency.value=600; g.gain.value=0.3; g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.1); o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime+0.1); }
+
+function toggleFullscreen(){
+  if(!document.fullscreenElement){ document.documentElement.requestFullscreen(); document.body.classList.add('shake'); }
+  else { document.exitFullscreen(); document.body.classList.remove('shake'); }
+}
+
+function showMeme(meme, side=false, combo=false){
+  memeEl.innerHTML=`<div style="font-size:72px">${meme.emoji}</div><div>${meme.text}${combo?' x'+streak:''}</div>`;
+  memeEl.style.opacity='1'; memeEl.className=''; void memeEl.offsetHeight;
+  memeEl.classList.add('rainbow'); if(Math.random()<0.5) memeEl.classList.add('distort');
+  memeEl.style.animation=side?'sideMove 2s linear infinite':'memeFlash 0.6s ease-out';
+  playSound(meme.sound); if(navigator.vibrate) navigator.vibrate(100);
+  setTimeout(()=>{memeEl.style.opacity='0'; memeEl.style.animation='none'; memeEl.className='';},2000);
+}
+
+function randomInt(min,max){return Math.floor(Math.random()*(max-min+1))+min;}
+
+function generateQuestion(){
+  if(currentMode==='67mode' && Math.random()<0.05){
+    correctAnswer=67;
+    questionEl.textContent='67';
+  } else {
+    let a=randomInt(1,12), b=randomInt(1,12);
+    correctAnswer=a*b;
+    questionEl.textContent=`${a} × ${b}`;
+  }
+  colorsEl.innerHTML='';
+  let used=[correctAnswer];
+  palette.slice(0,4).forEach(c=>{
+    let v; do{v=randomInt(correctAnswer-5,correctAnswer+5);}while(used.includes(v));
+    used.push(v);
+    const btn=document.createElement('button'); btn.className='color-btn'; btn.style.background=c;
+    btn.textContent=v; btn.onclick=()=>choose(v);
+    colorsEl.appendChild(btn);
+  });
+  const r=randomInt(0,3);
+  colorsEl.children[r].textContent=correctAnswer;
+  colorsEl.children[r].onclick=()=>choose(correctAnswer);
+}
+
+function choose(v){
+  playClick();
+  if(v===correctAnswer){
+    streak++;
+    let multiplier=Math.min(1+Math.floor(streak/3),5);
+    score+=multiplier;
+    if(streak>=3) showMeme(memes[randomInt(0,memes.length-1)],true,true);
+  } else { endGame(); return; }
+  if(score>highScore){ highScore=score; localStorage.setItem('highScore',highScore); }
+  scoreEl.textContent=`Score: ${score} (High: ${highScore})`;
+  generateQuestion();
+}
+
+function startGame(mode){
+  currentMode=mode; score=0; streak=0;
+  scoreEl.textContent=`Score: 0 (High: ${highScore})`;
+  overlay.style.display='none';
+  generateQuestion();
+}
+
+function endGame(){
+  overlayText.textContent=`Game Over — Score: ${score} | High: ${highScore}`;
+  overlay.style.display='flex';
+}
+</script>
+</body>
+</html>
